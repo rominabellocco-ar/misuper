@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Mi súper — Lista de compras inteligente</title>
+  <meta name="theme-color" content="#059669" />
+  <meta name="description" content="Armá y recorré tu lista de supermercado ordenada por tus secciones." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mi súper" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+    .tab-active {
+      color: #059669;
+      border-top: 3px solid #059669;
+      background-color: #ecfdf5;
+    }
+    input, select { font-size: 16px !important; }
+    @keyframes popUp {
+      from { opacity: 0; transform: translateY(16px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-anim { animation: popUp 0.25s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Encabezado -->
+  <header class="bg-emerald-600 text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+          <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="8" cy="21" r="1.5" fill="currentColor"></circle>
+            <circle cx="19" cy="21" r="1.5" fill="currentColor"></circle>
+            <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight leading-tight">Mi súper</h1>
+          <p class="text-[11px] text-emerald-100" id="header-subtitle">Recorrido por tus secciones</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="btn-install-header" onclick="openInstallModal(true)" class="hidden text-xs bg-white text-emerald-700 hover:bg-emerald-50 font-bold px-2.5 py-1.5 rounded-lg shadow-sm transition flex items-center gap-1">
+          <span>📲</span><span>Instalar</span>
+        </button>
+        <button onclick="openBackupModal()" class="text-xs bg-emerald-700 hover:bg-emerald-800 px-2.5 py-1.5 rounded-lg font-medium border border-emerald-500 transition">
+          Respaldar
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido Principal -->
+  <main class="flex-1 max-w-xl w-full mx-auto px-4 pt-4">
+
+    <!-- PESTAÑA 1: MI LISTA DE COMPRA -->
+    <section id="view-lista" class="space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Progreso</span>
+            <p class="text-base font-bold text-slate-800" id="progress-text">0 de 0 en el chango</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openQuickAddModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm active:scale-95 transition">
+              + Agregar ítem
+            </button>
+          </div>
+        </div>
+
+        <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden mb-3">
+          <div id="progress-bar" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" id="filter-pending" onchange="renderAll()" class="w-4 h-4 accent-emerald-600 rounded" />
+            <span class="text-sm font-medium text-slate-700">Mostrar solo lo que falta</span>
+          </label>
+          <div class="flex gap-2">
+            <button onclick="clearCheckedItems()" class="text-xs text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg font-medium transition">
+              Quitar tildados
+            </button>
+            <button onclick="clearAllActiveList()" class="text-xs text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 rounded-lg font-medium transition">
+              Vaciar lista
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="active-list-container" class="space-y-4"></div>
+    </section>
+
+    <!-- PESTAÑA 2: CATÁLOGO HABITUAL -->
+    <section id="view-catalogo" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">Cargar producto nuevo</h2>
+            <p class="text-xs text-slate-500">Se guarda en tu catálogo y podés sumarlo a la lista.</p>
+          </div>
+          <button onclick="openReviewModal()" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold px-3 py-2 rounded-xl shadow-sm active:scale-95 transition">
+            Repaso rápido
+          </button>
+        </div>
+
+        <form id="form-new-product" onsubmit="handleSaveProduct(event)" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">1. Sección del súper *</label>
+            <select id="prod-section" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-medium focus:outline-none focus:border-emerald-500"></select>
+            <p id="err-section" class="text-xs text-rose-600 mt-1 hidden"></p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">2. Tipo de producto *</label>
+              <input type="text" id="prod-type" placeholder="Ej: Leche descremada, Jabón líquido" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+              <p id="err-type" class="text-xs text-rose-600 mt-1 hidden"></p>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">3. Marca (opcional)</label>
+              <input type="text" id="prod-brand" placeholder="Ej: La Serenísima, Skip, Cualquiera" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 items-end">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">4. Cantidad habitual *</label>
+              <input type="number" id="prod-qty" value="1" min="1" step="1" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold focus:outline-none focus:border-emerald-500" />
+              <p id="err-qty" class="text-xs text-rose-600 mt-1 hidden"></p>
+            </div>
+            <label class="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 cursor-pointer select-none">
+              <input type="checkbox" id="prod-add-now" checked class="w-4 h-4 accent-emerald-600" />
+              <span class="text-xs font-semibold text-emerald-900 leading-tight">Sumar también a la lista de hoy</span>
+            </label>
+          </div>
+
+          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-sm active:scale-98 transition">
+            Guardar en mi catálogo
+          </button>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-800">Mis productos guardados (<span id="catalog-count">0</span>)</h3>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="catalog-search" oninput="renderCatalog()" placeholder="Buscar producto o marca..." class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500" />
+          <select id="catalog-filter-section" onchange="renderCatalog()" class="bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500"></select>
+        </div>
+        <div id="catalog-list-container" class="space-y-2 pt-1"></div>
+      </div>
+    </section>
+
+    <!-- PESTAÑA 3: SECCIONES (CUBOS ORDENABLES) -->
+    <section id="view-secciones" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200">
+        <h2 class="text-base font-bold text-slate-800 mb-1">Orden de recorrido (Cubos)</h2>
+        <p class="text-xs text-slate-500 mb-3">Mové los cubos con las flechas según el orden en que recorrés las góndolas. Tu lista se reordena al instante.</p>
+
+        <form onsubmit="handleAddSection(event)" class="flex gap-2 mb-4">
+          <div class="flex-1">
+            <input type="text" id="new-section-name" placeholder="Nueva sección (ej: Mascotas, Congelados)" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500" />
+            <p id="err-new-section" class="text-xs text-rose-600 mt-1 hidden"></p>
+          </div>
+          <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm shrink-0 active:scale-95 transition">
+            + Agregar
+          </button>
+        </form>
+
+        <div id="sections-cubes-container" class="space-y-2"></div>
+
+        <div class="mt-4 pt-3 border-t border-slate-100 flex justify-between items-center">
+          <span class="text-xs text-slate-400">Podés editar el nombre tocando el lápiz</span>
+          <button onclick="resetDefaultSections()" class="text-xs text-slate-600 hover:text-slate-900 underline">
+            Restaurar orden inicial
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Barra de Navegación Inferior -->
+  <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 shadow-lg" style="padding-bottom: env(safe-area-inset-bottom);">
+    <div class="max-w-xl mx-auto grid grid-cols-3">
+      <button onclick="switchTab('lista')" id="tab-lista" class="tab-active py-2.5 flex flex-col items-center justify-center gap-0.5 text-xs font-bold transition">
+        <span class="text-lg leading-none">🛒</span>
+        <span>Mi Lista (<span id="badge-lista">0</span>)</span>
+      </button>
+      <button onclick="switchTab('catalogo')" id="tab-catalogo" class="py-2.5 flex flex-col items-center justify-center gap-0.5 text-xs font-semibold text-slate-500 transition">
+        <span class="text-lg leading-none">📋</span>
+        <span>Catálogo (<span id="badge-catalogo">0</span>)</span>
+      </button>
+      <button onclick="switchTab('secciones')" id="tab-secciones" class="py-2.5 flex flex-col items-center justify-center gap-0.5 text-xs font-semibold text-slate-500 transition">
+        <span class="text-lg leading-none">🧊</span>
+        <span>Secciones</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODAL: POPUP DE INSTALACIÓN PWA EN CELULAR -->
+  <div id="modal-install" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-4 modal-anim border border-slate-100">
+      <div class="flex items-start gap-3.5">
+        <div class="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md">
+          <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="8" cy="21" r="1.5" fill="currentColor"></circle>
+            <circle cx="19" cy="21" r="1.5" fill="currentColor"></circle>
+            <path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"></path>
+          </svg>
+        </div>
+        <div class="flex-1">
+          <span class="inline-block text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mb-1">App para celular</span>
+          <h3 class="text-lg font-extrabold text-slate-900 leading-tight">¿Querés instalar "Mi súper"?</h3>
+          <p class="text-xs text-slate-500 mt-1">Agregala a tu pantalla de inicio para abrirla en pantalla completa, con su ícono del changuito y sin gastar datos en el súper.</p>
+        </div>
+      </div>
+
+      <div id="install-prompt-direct" class="hidden space-y-2">
+        <button onclick="triggerNativeInstall()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-sm active:scale-98 transition">
+          Instalar en mi celular
+        </button>
+      </div>
+
+      <div id="install-prompt-manual" class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5 text-xs text-slate-700">
+        <p class="font-bold text-slate-800" id="manual-install-title">Cómo instalarla en 2 pasos:</p>
+        <div id="manual-install-steps" class="space-y-2"></div>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="dismissInstallModal()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+          Ahora no
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AGREGAR ÍTEM RÁPIDO -->
+  <div id="modal-quick-add" class="fixed inset-0 bg-slate-900/50 z-40 hidden flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800">Agregar a Mi Lista</h3>
+        <button onclick="closeQuickAddModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">✕</button>
+      </div>
+      <form onsubmit="handleQuickAdd(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Sección *</label>
+          <select id="quick-section" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-medium"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de producto *</label>
+          <input type="text" id="quick-type" placeholder="Ej: Yerba mate, Tomate redondo" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+          <p id="err-quick-type" class="text-xs text-rose-600 mt-1 hidden"></p>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Marca</label>
+            <input type="text" id="quick-brand" placeholder="Opcional" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Cantidad *</label>
+            <input type="number" id="quick-qty" value="1" min="1" step="1" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-semibold" />
+            <p id="err-quick-qty" class="text-xs text-rose-600 mt-1 hidden"></p>
+          </div>
+        </div>
+        <label class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 cursor-pointer">
+          <input type="checkbox" id="quick-save-catalog" checked class="w-4 h-4 accent-emerald-600" />
+          <span class="text-xs font-medium text-slate-700">Guardar también en mi catálogo habitual</span>
+        </label>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeQuickAddModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-600">Cancelar</button>
+          <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold">Agregar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REPASO RÁPIDO -->
+  <div id="modal-review" class="fixed inset-0 bg-slate-900/50 z-40 hidden flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-1 rounded-full">Repaso para no olvidar nada</span>
+        <button onclick="closeReviewModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">✕</button>
+      </div>
+      <div id="review-body" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: RESPALDO -->
+  <div id="modal-backup" class="fixed inset-0 bg-slate-900/50 z-40 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800">Guardar o pasar tus datos</h3>
+        <button onclick="closeBackupModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Tus secciones y productos se guardan automáticamente en este navegador. Si querés hacer una copia de seguridad o pasarlos a otro dispositivo, usá estas opciones:
+      </p>
+      <div class="space-y-2">
+        <button onclick="exportBackup()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 transition">
+          Descargar copia de seguridad (.json)
+        </button>
+        <label class="block w-full py-2.5 px-4 rounded-xl bg-slate-100 text-slate-800 text-sm font-bold text-center cursor-pointer hover:bg-slate-200 transition">
+          Restaurar desde archivo (.json)
+          <input type="file" accept=".json" onchange="importBackup(event)" class="hidden" />
+        </label>
+      </div>
+      <p id="backup-msg" class="text-xs text-center font-medium text-emerald-700 hidden"></p>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_SECTIONS = [
+      "Perfumería",
+      "Bazar",
+      "Limpieza",
+      "Bebidas",
+      "Almacén",
+      "Fríos",
+      "Verdulería",
+      "Panadería",
+      "Carnicería",
+      "Sector cajas"
+    ];
+
+    const STORAGE_KEY = "mi_supermercado_app_v2";
+    const INSTALL_DISMISSED_KEY = "mi_super_install_dismissed_v1";
+
+    let state = {
+      sections: [],
+      catalog: [],
+      activeList: []
+    };
+
+    let reviewIndex = 0;
+    let deferredInstallPrompt = null;
+
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function normalizeText(str) {
+      return (str || "").trim().toLowerCase();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn("No se pudo guardar en localStorage:", e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.sections) && parsed.sections.length > 0) {
+            state.sections = parsed.sections;
+            state.catalog = Array.isArray(parsed.catalog) ? parsed.catalog : [];
+            state.activeList = Array.isArray(parsed.activeList) ? parsed.activeList : [];
+            consolidateActiveListDuplicates();
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn("Error leyendo datos previos:", e);
+      }
+      state.sections = DEFAULT_SECTIONS.map(name => ({ id: uid(), name }));
+      state.catalog = [];
+      state.activeList = [];
+      saveState();
+    }
+
+    function consolidateActiveListDuplicates() {
+      const merged = [];
+      state.activeList.forEach(item => {
+        const existing = merged.find(m =>
+          m.sectionId === item.sectionId &&
+          normalizeText(m.type) === normalizeText(item.type) &&
+          normalizeText(m.brand) === normalizeText(item.brand)
+        );
+        if (existing) {
+          existing.qty = (Number(existing.qty) || 1) + (Number(item.qty) || 1);
+          if (!item.checked) existing.checked = false;
+        } else {
+          merged.push({ ...item, qty: Math.max(1, Number(item.qty) || 1) });
+        }
+      });
+      state.activeList = merged;
+    }
+
+    function addOrMergeActiveItem({ catalogId = null, sectionId, type, brand = "", qty = 1 }) {
+      const cleanType = type.trim();
+      const cleanBrand = (brand || "").trim();
+      const addQty = Math.max(1, parseInt(qty, 10) || 1);
+
+      const existing = state.activeList.find(item =>
+        item.sectionId === sectionId &&
+        normalizeText(item.type) === normalizeText(cleanType) &&
+        normalizeText(item.brand) === normalizeText(cleanBrand)
+      );
+
+      if (existing) {
+        existing.qty = (Number(existing.qty) || 1) + addQty;
+        existing.checked = false;
+      } else {
+        state.activeList.push({
+          id: uid(),
+          catalogId,
+          sectionId,
+          type: cleanType,
+          brand: cleanBrand,
+          qty: addQty,
+          checked: false
+        });
+      }
+    }
+
+    function switchTab(tab) {
+      ["lista", "catalogo", "secciones"].forEach(name => {
+        const view = document.getElementById("view-" + name);
+        const btn = document.getElementById("tab-" + name);
+        if (name === tab) {
+          view.classList.remove("hidden");
+          btn.classList.add("tab-active");
+          btn.classList.remove("text-slate-500", "font-semibold");
+          btn.classList.add("font-bold");
+        } else {
+          view.classList.add("hidden");
+          btn.classList.remove("tab-active", "font-bold");
+          btn.classList.add("text-slate-500", "font-semibold");
+        }
+      });
+      renderAll();
+    }
+
+    function populateSectionSelects() {
+      const selects = [
+        document.getElementById("prod-section"),
+        document.getElementById("quick-section")
+      ];
+      selects.forEach(sel => {
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = state.sections.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("");
+        if (state.sections.some(s => s.id === prev)) sel.value = prev;
+      });
+
+      const filterSel = document.getElementById("catalog-filter-section");
+      if (filterSel) {
+        const prevFilter = filterSel.value;
+        filterSel.innerHTML = `<option value="all">Todas las secciones</option>` +
+          state.sections.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("");
+        if (prevFilter === "all" || state.sections.some(s => s.id === prevFilter)) {
+          filterSel.value = prevFilter || "all";
+        }
+      }
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text || "";
+      return div.innerHTML;
+    }
+
+    function sortItems(items) {
+      return [...items].sort((a, b) => {
+        const typeCmp = (a.type || "").localeCompare(b.type || "", "es", { sensitivity: "base" });
+        if (typeCmp !== 0) return typeCmp;
+        const brandCmp = (a.brand || "").localeCompare(b.brand || "", "es", { sensitivity: "base" });
+        if (brandCmp !== 0) return brandCmp;
+        return (Number(a.qty) || 1) - (Number(b.qty) || 1);
+      });
+    }
+
+    function renderActiveList() {
+      const container = document.getElementById("active-list-container");
+      const onlyPending = document.getElementById("filter-pending").checked;
+
+      const totalCount = state.activeList.length;
+      const checkedCount = state.activeList.filter(i => i.checked).length;
+      document.getElementById("progress-text").textContent = `${checkedCount} de ${totalCount} en el chango`;
+      const pct = totalCount === 0 ? 0 : Math.round((checkedCount / totalCount) * 100);
+      document.getElementById("progress-bar").style.width = pct + "%";
+
+      if (totalCount === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300 space-y-3">
+            <div class="text-4xl">🛒</div>
+            <h3 class="text-base font-bold text-slate-800">Tu lista está vacía</h3>
+            <p class="text-xs text-slate-500 max-w-xs mx-auto">Sumá productos desde tu Catálogo habitual para no olvidarte nada o agregá un ítem rápido.</p>
+            <div class="flex justify-center gap-2 pt-2">
+              <button onclick="switchTab('catalogo')" class="bg-emerald-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl">Ir al Catálogo</button>
+              <button onclick="openQuickAddModal()" class="bg-slate-100 text-slate-700 text-xs font-bold px-4 py-2.5 rounded-xl">+ Ítem rápido</button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      let html = "";
+      let visibleSections = 0;
+
+      state.sections.forEach((sec, idx) => {
+        let items = state.activeList.filter(i => i.sectionId === sec.id);
+        if (onlyPending) items = items.filter(i => !i.checked);
+        if (items.length === 0) return;
+
+        visibleSections++;
+        const sorted = sortItems(items);
+        const secPending = sorted.filter(i => !i.checked).length;
+
+        html += `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="bg-slate-100 px-4 py-2.5 flex items-center justify-between border-b border-slate-200">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
+                <h3 class="font-bold text-slate-800 text-sm">${escapeHtml(sec.name)}</h3>
+              </div>
+              <span class="text-xs font-semibold ${secPending === 0 ? 'text-emerald-600' : 'text-slate-500'}">
+                ${secPending === 0 ? '¡Listo!' : `${secPending} pendiente${secPending > 1 ? 's' : ''}`}
+              </span>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${sorted.map(item => `
+                <div class="px-4 py-3 flex items-center justify-between gap-2 transition ${item.checked ? 'bg-slate-50/80' : 'bg-white'}">
+                  <button onclick="toggleItemCheck('${item.id}')" class="flex items-center gap-3 flex-1 text-left min-w-0">
+                    <span class="w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${item.checked ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-slate-300 bg-white'}">
+                      ${item.checked ? '✓' : ''}
+                    </span>
+                    <div class="min-w-0">
+                      <p class="text-sm font-bold truncate ${item.checked ? 'line-through text-slate-400' : 'text-slate-800'}">
+                        ${escapeHtml(item.type)}
+                      </p>
+                      ${item.brand ? `<p class="text-xs truncate ${item.checked ? 'text-slate-400' : 'text-slate-500'}">Marca: <span class="font-medium">${escapeHtml(item.brand)}</span></p>` : ''}
+                    </div>
+                  </button>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <div class="flex items-center bg-slate-100 rounded-xl border border-slate-200">
+                      <button onclick="changeActiveQty('${item.id}', -1)" class="w-8 h-8 flex items-center justify-center font-bold text-slate-600 hover:text-slate-900 active:scale-90" aria-label="Restar">−</button>
+                      <span class="px-2 text-sm font-extrabold text-emerald-700 min-w-[1.75rem] text-center">${item.qty}</span>
+                      <button onclick="changeActiveQty('${item.id}', 1)" class="w-8 h-8 flex items-center justify-center font-bold text-slate-600 hover:text-slate-900 active:scale-90" aria-label="Sumar">+</button>
+                    </div>
+                    <button onclick="removeActiveItem('${item.id}')" class="text-slate-400 hover:text-rose-600 p-1.5 text-sm" title="Quitar de la lista">✕</button>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      });
+
+      if (visibleSections === 0 && onlyPending) {
+        html = `
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-6 text-center space-y-2">
+            <div class="text-3xl">🎉</div>
+            <h3 class="text-base font-bold text-emerald-900">¡Ya tenés todo en el chango!</h3>
+            <p class="text-xs text-emerald-700">No te queda ningún producto pendiente en la lista.</p>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    function toggleItemCheck(id) {
+      const item = state.activeList.find(i => i.id === id);
+      if (!item) return;
+      item.checked = !item.checked;
+      saveState();
+      renderAll();
+    }
+
+    function changeActiveQty(id, delta) {
+      const item = state.activeList.find(i => i.id === id);
+      if (!item) return;
+      const next = (Number(item.qty) || 1) + delta;
+      if (next < 1) return;
+      item.qty = next;
+      saveState();
+      renderAll();
+    }
+
+    function removeActiveItem(id) {
+      state.activeList = state.activeList.filter(i => i.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function clearCheckedItems() {
+      if (!state.activeList.some(i => i.checked)) return;
+      state.activeList = state.activeList.filter(i => !i.checked);
+      saveState();
+      renderAll();
+    }
+
+    function clearAllActiveList() {
+      if (state.activeList.length === 0) return;
+      if (!confirm("¿Vaciar toda la lista de compra actual? (Tu catálogo guardado no se borra)")) return;
+      state.activeList = [];
+      saveState();
+      renderAll();
+    }
+
+    function handleSaveProduct(e) {
+      e.preventDefault();
+      const sectionId = document.getElementById("prod-section").value;
+      const typeInput = document.getElementById("prod-type");
+      const brandInput = document.getElementById("prod-brand");
+      const qtyInput = document.getElementById("prod-qty");
+      const addNow = document.getElementById("prod-add-now").checked;
+
+      const errType = document.getElementById("err-type");
+      const errQty = document.getElementById("err-qty");
+      errType.classList.add("hidden");
+      errQty.classList.add("hidden");
+
+      const type = typeInput.value.trim();
+      const brand = brandInput.value.trim();
+      const qty = parseInt(qtyInput.value, 10);
+
+      let hasError = false;
+      if (!type) {
+        errType.textContent = "Escribí qué producto es (ej: Arroz, Detergente).";
+        errType.classList.remove("hidden");
+        hasError = true;
+      }
+      if (!qty || qty < 1) {
+        errQty.textContent = "Ingresá una cantidad de 1 o más.";
+        errQty.classList.remove("hidden");
+        hasError = true;
+      }
+      if (hasError) return;
+
+      let catItem = state.catalog.find(c =>
+        c.sectionId === sectionId &&
+        normalizeText(c.type) === normalizeText(type) &&
+        normalizeText(c.brand) === normalizeText(brand)
+      );
+
+      if (catItem) {
+        catItem.defaultQty = qty;
+      } else {
+        catItem = {
+          id: uid(),
+          sectionId,
+          type,
+          brand,
+          defaultQty: qty
+        };
+        state.catalog.push(catItem);
+      }
+
+      if (addNow) {
+        addOrMergeActiveItem({
+          catalogId: catItem.id,
+          sectionId,
+          type,
+          brand,
+          qty
+        });
+      }
+
+      typeInput.value = "";
+      brandInput.value = "";
+      qtyInput.value = "1";
+      saveState();
+      renderAll();
+    }
+
+    function renderCatalog() {
+      const container = document.getElementById("catalog-list-container");
+      const search = normalizeText(document.getElementById("catalog-search").value);
+      const secFilter = document.getElementById("catalog-filter-section").value;
+      document.getElementById("catalog-count").textContent = state.catalog.length;
+
+      if (state.catalog.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">Todavía no guardaste productos. Cargá el primero arriba.</p>`;
+        return;
+      }
+
+      let filtered = state.catalog.filter(item => {
+        if (secFilter && secFilter !== "all" && item.sectionId !== secFilter) return false;
+        if (search) {
+          const hay = normalizeText(item.type + " " + item.brand);
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        const idxA = state.sections.findIndex(s => s.id === a.sectionId);
+        const idxB = state.sections.findIndex(s => s.id === b.sectionId);
+        if (idxA !== idxB) return idxA - idxB;
+        return (a.type || "").localeCompare(b.type || "", "es", { sensitivity: "base" });
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">No hay productos que coincidan con la búsqueda.</p>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const sec = state.sections.find(s => s.id === item.sectionId);
+        const inList = state.activeList.find(a =>
+          a.sectionId === item.sectionId &&
+          normalizeText(a.type) === normalizeText(item.type) &&
+          normalizeText(a.brand) === normalizeText(item.brand)
+        );
+        return `
+          <div class="border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2 bg-slate-50/50">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">${escapeHtml(sec ? sec.name : "Sin sección")}</span>
+                <span class="text-xs text-slate-500">Cant. habitual: <strong>${item.defaultQty}</strong></span>
+              </div>
+              <p class="text-sm font-bold text-slate-800 mt-1 truncate">${escapeHtml(item.type)}</p>
+              ${item.brand ? `<p class="text-xs text-slate-500 truncate">Marca: ${escapeHtml(item.brand)}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="addFromCatalog('${item.id}')" class="px-3 py-2 rounded-xl text-xs font-bold transition active:scale-95 ${inList ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'}">
+                ${inList ? `En lista (${inList.qty}) +` : '+ Lo necesito'}
+              </button>
+              <button onclick="deleteCatalogItem('${item.id}')" class="text-slate-400 hover:text-rose-600 p-1.5 text-sm" title="Eliminar del catálogo">🗑️</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function addFromCatalog(catalogId) {
+      const cat = state.catalog.find(c => c.id === catalogId);
+      if (!cat) return;
+      addOrMergeActiveItem({
+        catalogId: cat.id,
+        sectionId: cat.sectionId,
+        type: cat.type,
+        brand: cat.brand,
+        qty: cat.defaultQty || 1
+      });
+      saveState();
+      renderAll();
+    }
+
+    function deleteCatalogItem(catalogId) {
+      if (!confirm("¿Eliminar este producto de tu catálogo habitual?")) return;
+      state.catalog = state.catalog.filter(c => c.id !== catalogId);
+      saveState();
+      renderAll();
+    }
+
+    function renderSections() {
+      const container = document.getElementById("sections-cubes-container");
+      container.innerHTML = state.sections.map((sec, idx) => `
+        <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 shadow-2xs">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">${idx + 1}</span>
+            <span class="font-bold text-sm text-slate-800 truncate">${escapeHtml(sec.name)}</span>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button onclick="moveSection(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="w-8 h-8 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold disabled:opacity-30 active:scale-90" title="Subir">↑</button>
+            <button onclick="moveSection(${idx}, 1)" ${idx === state.sections.length - 1 ? 'disabled' : ''} class="w-8 h-8 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold disabled:opacity-30 active:scale-90" title="Bajar">↓</button>
+            <button onclick="renameSection('${sec.id}')" class="w-8 h-8 rounded-lg border border-slate-300 bg-white text-slate-600 text-xs active:scale-90" title="Renombrar">✏️</button>
+            <button onclick="deleteSection('${sec.id}')" class="w-8 h-8 rounded-lg border border-rose-200 bg-rose-50 text-rose-600 text-xs font-bold active:scale-90" title="Eliminar">✕</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function moveSection(index, dir) {
+      const target = index + dir;
+      if (target < 0 || target >= state.sections.length) return;
+      const temp = state.sections[index];
+      state.sections[index] = state.sections[target];
+      state.sections[target] = temp;
+      saveState();
+      renderAll();
+    }
+
+    function handleAddSection(e) {
+      e.preventDefault();
+      const input = document.getElementById("new-section-name");
+      const err = document.getElementById("err-new-section");
+      err.classList.add("hidden");
+
+      const name = input.value.trim();
+      if (!name) {
+        err.textContent = "Escribí un nombre para la sección.";
+        err.classList.remove("hidden");
+        return;
+      }
+      if (state.sections.some(s => normalizeText(s.name) === normalizeText(name))) {
+        err.textContent = "Ya existe una sección con ese nombre.";
+        err.classList.remove("hidden");
+        return;
+      }
+
+      state.sections.push({ id: uid(), name });
+      input.value = "";
+      saveState();
+      renderAll();
+    }
+
+    function renameSection(id) {
+      const sec = state.sections.find(s => s.id === id);
+      if (!sec) return;
+      const next = prompt("Nuevo nombre para la sección:", sec.name);
+      if (!next || !next.trim()) return;
+      sec.name = next.trim();
+      saveState();
+      renderAll();
+    }
+
+    function deleteSection(id) {
+      if (state.sections.length <= 1) {
+        alert("Tenés que dejar al menos una sección.");
+        return;
+      }
+      const inUse = state.catalog.some(c => c.sectionId === id) || state.activeList.some(a => a.sectionId === id);
+      if (inUse) {
+        alert("Esta sección tiene productos asignados. Eliminá o mové esos productos antes de borrarla.");
+        return;
+      }
+      state.sections = state.sections.filter(s => s.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function resetDefaultSections() {
+      if (!confirm("¿Volver al orden original de las 10 secciones?")) return;
+      const existingByName = new Map(state.sections.map(s => [normalizeText(s.name), s]));
+      const reordered = [];
+      DEFAULT_SECTIONS.forEach(defName => {
+        const found = existingByName.get(normalizeText(defName));
+        if (found) {
+          reordered.push(found);
+          existingByName.delete(normalizeText(defName));
+        } else {
+          reordered.push({ id: uid(), name: defName });
+        }
+      });
+      existingByName.forEach(extra => reordered.push(extra));
+      state.sections = reordered;
+      saveState();
+      renderAll();
+    }
+
+    function openQuickAddModal() {
+      populateSectionSelects();
+      document.getElementById("quick-type").value = "";
+      document.getElementById("quick-brand").value = "";
+      document.getElementById("quick-qty").value = "1";
+      document.getElementById("err-quick-type").classList.add("hidden");
+      document.getElementById("err-quick-qty").classList.add("hidden");
+      document.getElementById("modal-quick-add").classList.remove("hidden");
+    }
+
+    function closeQuickAddModal() {
+      document.getElementById("modal-quick-add").classList.add("hidden");
+    }
+
+    function handleQuickAdd(e) {
+      e.preventDefault();
+      const sectionId = document.getElementById("quick-section").value;
+      const type = document.getElementById("quick-type").value.trim();
+      const brand = document.getElementById("quick-brand").value.trim();
+      const qty = parseInt(document.getElementById("quick-qty").value, 10);
+      const saveCatalog = document.getElementById("quick-save-catalog").checked;
+
+      const errType = document.getElementById("err-quick-type");
+      const errQty = document.getElementById("err-quick-qty");
+      errType.classList.add("hidden");
+      errQty.classList.add("hidden");
+
+      if (!type) {
+        errType.textContent = "Ingresá el nombre del producto.";
+        errType.classList.remove("hidden");
+        return;
+      }
+      if (!qty || qty < 1) {
+        errQty.textContent = "Ingresá una cantidad válida (mínimo 1).";
+        errQty.classList.remove("hidden");
+        return;
+      }
+
+      let catalogId = null;
+      if (saveCatalog) {
+        let cat = state.catalog.find(c =>
+          c.sectionId === sectionId &&
+          normalizeText(c.type) === normalizeText(type) &&
+          normalizeText(c.brand) === normalizeText(brand)
+        );
+        if (!cat) {
+          cat = { id: uid(), sectionId, type, brand, defaultQty: qty };
+          state.catalog.push(cat);
+        }
+        catalogId = cat.id;
+      }
+
+      addOrMergeActiveItem({ catalogId, sectionId, type, brand, qty });
+      saveState();
+      closeQuickAddModal();
+      renderAll();
+    }
+
+    function openReviewModal() {
+      if (state.catalog.length === 0) {
+        alert("Primero cargá algunos productos en tu catálogo habitual para poder hacer el repaso rápido.");
+        return;
+      }
+      reviewIndex = 0;
+      renderReviewStep();
+      document.getElementById("modal-review").classList.remove("hidden");
+    }
+
+    function closeReviewModal() {
+      document.getElementById("modal-review").classList.add("hidden");
+    }
+
+    function renderReviewStep() {
+      const body = document.getElementById("review-body");
+      const sortedCatalog = [...state.catalog].sort((a, b) => {
+        const idxA = state.sections.findIndex(s => s.id === a.sectionId);
+        const idxB = state.sections.findIndex(s => s.id === b.sectionId);
+        if (idxA !== idxB) return idxA - idxB;
+        return (a.type || "").localeCompare(b.type || "", "es", { sensitivity: "base" });
+      });
+
+      if (reviewIndex >= sortedCatalog.length) {
+        body.innerHTML = `
+          <div class="text-center py-4 space-y-3">
+            <div class="text-4xl">✅</div>
+            <h4 class="text-base font-bold text-slate-800">¡Repaso terminado!</h4>
+            <p class="text-xs text-slate-500">Revisaste todos tus ${sortedCatalog.length} productos habituales.</p>
+            <button onclick="closeReviewModal(); switchTab('lista');" class="w-full bg-emerald-600 text-white font-bold py-3 rounded-xl text-sm">Ver Mi Lista ordenada</button>
+          </div>
+        `;
+        return;
+      }
+
+      const item = sortedCatalog[reviewIndex];
+      const sec = state.sections.find(s => s.id === item.sectionId);
+      const already = state.activeList.find(a =>
+        a.sectionId === item.sectionId &&
+        normalizeText(a.type) === normalizeText(item.type) &&
+        normalizeText(a.brand) === normalizeText(item.brand)
+      );
+
+      body.innerHTML = `
+        <div class="text-xs text-slate-400 font-semibold">Producto ${reviewIndex + 1} de ${sortedCatalog.length}</div>
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-1">
+          <span class="text-xs font-bold text-emerald-700">${escapeHtml(sec ? sec.name : "")}</span>
+          <h4 class="text-lg font-extrabold text-slate-900">${escapeHtml(item.type)}</h4>
+          ${item.brand ? `<p class="text-sm text-slate-600">Marca: ${escapeHtml(item.brand)}</p>` : ''}
+          ${already ? `<p class="text-xs font-semibold text-emerald-700 pt-1">Ya tenés ${already.qty} en tu lista</p>` : ''}
+        </div>
+        <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+          <span class="text-xs font-semibold text-slate-600">Cantidad a llevar:</span>
+          <input type="number" id="review-qty" value="${item.defaultQty || 1}" min="1" class="w-20 text-center bg-white border border-slate-300 rounded-lg py-1 font-bold text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button onclick="reviewIndex++; renderReviewStep();" class="py-3 rounded-xl border border-slate-300 text-slate-700 font-bold text-sm">Tengo / Saltar</button>
+          <button onclick="confirmReviewAdd('${item.id}')" class="py-3 rounded-xl bg-emerald-600 text-white font-bold text-sm">+ Lo necesito</button>
+        </div>
+      `;
+    }
+
+    function confirmReviewAdd(catalogId) {
+      const cat = state.catalog.find(c => c.id === catalogId);
+      const qtyInput = document.getElementById("review-qty");
+      const qty = Math.max(1, parseInt(qtyInput ? qtyInput.value : 1, 10) || 1);
+      if (cat) {
+        addOrMergeActiveItem({
+          catalogId: cat.id,
+          sectionId: cat.sectionId,
+          type: cat.type,
+          brand: cat.brand,
+          qty
+        });
+        saveState();
+        renderAll();
+      }
+      reviewIndex++;
+      renderReviewStep();
+    }
+
+    function openBackupModal() {
+      document.getElementById("backup-msg").classList.add("hidden");
+      document.getElementById("modal-backup").classList.remove("hidden");
+    }
+
+    function closeBackupModal() {
+      document.getElementById("modal-backup").classList.add("hidden");
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "mi-super-respaldo.json";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackup(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!Array.isArray(parsed.sections)) throw new Error("Formato inválido");
+          state.sections = parsed.sections;
+          state.catalog = Array.isArray(parsed.catalog) ? parsed.catalog : [];
+          state.activeList = Array.isArray(parsed.activeList) ? parsed.activeList : [];
+          consolidateActiveListDuplicates();
+          saveState();
+          renderAll();
+          const msg = document.getElementById("backup-msg");
+          msg.textContent = "¡Copia restaurada correctamente!";
+          msg.classList.remove("hidden");
+        } catch (err) {
+          alert("El archivo seleccionado no es una copia válida de Mi súper.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function isMobileDevice() {
+      return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    }
+
+    function isRunningStandalone() {
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
+
+    function openInstallModal(force = false) {
+      if (!force && isRunningStandalone()) return;
+      if (!force && localStorage.getItem(INSTALL_DISMISSED_KEY) === "1") return;
+
+      const directBox = document.getElementById("install-prompt-direct");
+      const manualBox = document.getElementById("install-prompt-manual");
+      const stepsEl = document.getElementById("manual-install-steps");
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+      if (deferredInstallPrompt) {
+        directBox.classList.remove("hidden");
+        manualBox.classList.add("hidden");
+      } else {
+        directBox.classList.add("hidden");
+        manualBox.classList.remove("hidden");
+        if (isIOS) {
+          stepsEl.innerHTML = `
+            <p>1. Tocá el botón <strong>Compartir</strong> (el cuadrado con la flecha hacia arriba) en la barra de Safari.</p>
+            <p>2. Elegí <strong>«Agregar a inicio»</strong> y confirmá arriba a la derecha.</p>
+          `;
+        } else {
+          stepsEl.innerHTML = `
+            <p>1. Tocá el menú de opciones del navegador (los tres puntitos <strong>⋮</strong> arriba a la derecha).</p>
+            <p>2. Elegí <strong>«Instalar aplicación»</strong> o <strong>«Agregar a la pantalla principal»</strong>.</p>
+          `;
+        }
+      }
+      document.getElementById("modal-install").classList.remove("hidden");
+    }
+
+    function dismissInstallModal() {
+      localStorage.setItem(INSTALL_DISMISSED_KEY, "1");
+      document.getElementById("modal-install").classList.add("hidden");
+    }
+
+    async function triggerNativeInstall() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      const result = await deferredInstallPrompt.userChoice;
+      if (result.outcome === "accepted") {
+        localStorage.setItem(INSTALL_DISMISSED_KEY, "1");
+      }
+      deferredInstallPrompt = null;
+      document.getElementById("modal-install").classList.add("hidden");
+    }
+
+    function initPWA() {
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(err => {
+          console.warn("SW no registrado:", err);
+        });
+      }
+
+      window.addEventListener("beforeinstallprompt", e => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const btn = document.getElementById("btn-install-header");
+        if (btn && !isRunningStandalone()) btn.classList.remove("hidden");
+        if (isMobileDevice()) openInstallModal(false);
+      });
+
+      if (isMobileDevice() && !isRunningStandalone()) {
+        const btn = document.getElementById("btn-install-header");
+        if (btn) btn.classList.remove("hidden");
+        setTimeout(() => openInstallModal(false), 1200);
+      }
+    }
+
+    function renderAll() {
+      populateSectionSelects();
+      renderActiveList();
+      renderCatalog();
+      renderSections();
+      document.getElementById("badge-lista").textContent = state.activeList.length;
+      document.getElementById("badge-catalogo").textContent = state.catalog.length;
+    }
+
+    loadState();
+    renderAll();
+    initPWA();
+  </script>
+</body>
+</html>
